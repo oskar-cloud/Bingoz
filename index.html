@@ -1,0 +1,1563 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bingo! — Minimalist Multiplayer Square-Collector</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- CSS Design System -->
+    <link rel="stylesheet" href="index.css">
+    
+    <!-- Frontend Dependencies via CDN -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    
+    <!-- React P2P Multiplayer Application -->
+    <script type="text/babel">
+      const { useState, useEffect, useRef } = React;
+
+      // Color Palette Configuration
+      const COLORS = [
+        { value: '#7ca2b8', name: 'Dusty Blue' },
+        { value: '#94a684', name: 'Sage Green' },
+        { value: '#d68a78', name: 'Terracotta' },
+        { value: '#ebd28d', name: 'Butter Yellow' }
+      ];
+
+      // Default Word List Preset
+      const DEFAULT_WORDS = `Awkward silence
+"Can you see my screen?"
+Coffee refill
+Cat or dog appears
+"Sorry, I was on mute"
+Heavy sigh
+Mic static
+"Can everyone hear me?"
+Someone eating on camera
+Forgetting the question
+Yawning
+Typing loudly
+"Let's circle back"
+Awkward wave goodbye
+Coughing or sneezing
+"You go first"
+Weather discussion
+Awkward laugh
+Double drink sip
+Adjusting camera
+"Synergy" mentioned
+"Deep dive"
+"Paradigm shift"
+Checking smartphone
+Awkward thumbs up`;
+
+      // SVG Icon Helper Set (Clean Minimalist Vector Icons)
+      const Icons = {
+        Users: () => (
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        ),
+        Plus: () => (
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+        ),
+        Play: ({ size = 18, color = "currentColor" }) => (
+          <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+        ),
+        Copy: () => (
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+        ),
+        Check: () => (
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+        ),
+        ArrowLeft: () => (
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+        ),
+        Info: () => (
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+        ),
+        Trophy: ({ size = 18 }) => (
+          <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.45 1-1 1H4v2h16v-2h-5c-.55 0-1-.45-1-1v-2.34"/><path d="M12 2a6 6 0 0 1 6 6v3.58a6 6 0 0 1-5.99 6H12a6 6 0 0 1-6-6V8a6 6 0 0 1 6-6Z"/></svg>
+        ),
+        Crown: () => (
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7z"/></svg>
+        ),
+        LogOut: () => (
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+        ),
+        Award: () => (
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="7"/><path d="M8.21 13.89 7 23l5-3 5 3-1.21-9.12"/></svg>
+        ),
+        Star: () => (
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+        ),
+        RefreshCw: () => (
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+        ),
+        Settings: () => (
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9.67 2h4.66l.58 2.32c.6.23 1.17.56 1.68.98l2.28-.7 2.33 4.04-1.72 1.62c.05.32.08.64.08.98s-.03.66-.08.98l1.72 1.62-2.33 4.04-2.28-.7c-.51.42-1.08.75-1.68.98L14.33 22H9.67l-.58-2.32a7.3 7.3 0 0 1-1.68-.98l-2.28.7-2.33-4.04 1.72-1.62a6.23 6.23 0 0 1-.08-.98c0-.34.03-.66.08-.98L2.8 8.64 5.13 4.6l2.28.7c.51-.42 1.08-.75 1.68-.98L9.67 2Z"/><circle cx="12" cy="12" r="3"/></svg>
+        ),
+        Moon: () => (
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20.99 13.53A8.5 8.5 0 0 1 10.47 3.01a8.5 8.5 0 1 0 10.52 10.52Z"/></svg>
+        ),
+        Volume: () => (
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        )
+      };
+
+      // Shuffles array in-place (Fisher-Yates)
+      const shuffleArray = (array) => {
+        const shuffled = [...array];
+        for (let i = shuffled.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+        }
+        return shuffled;
+      };
+
+      /* ==========================================================================
+         Component 1: Home (Lobby Selection & Profiling)
+         ========================================================================== */
+      function Home({ onCreateLobby, onJoinLobby }) {
+        const [activeTab, setActiveTab] = useState('join');
+        const [name, setName] = useState('');
+        const [selectedColor, setSelectedColor] = useState(COLORS[0].value);
+        const [joinCode, setJoinCode] = useState('');
+        const [boardSize, setBoardSize] = useState(3);
+        const [wordInputs, setWordInputs] = useState(Array(3 * 3).fill(''));
+
+        // Keep inputs length in sync when board size changes
+        React.useEffect(() => {
+          setWordInputs(Array(boardSize * boardSize).fill(''));
+        }, [boardSize]);
+
+        const handleWordChange = (idx, val) => {
+          const updated = [...wordInputs];
+          updated[idx] = val;
+          setWordInputs(updated);
+        };
+
+        const handleAutoFill = () => {
+          const list = shuffleArray(DEFAULT_WORDS.split('\n')).slice(0, boardSize * boardSize);
+          setWordInputs(list);
+        };
+
+        const handleJoinSubmit = (e) => {
+          e.preventDefault();
+          if (!name.trim() || joinCode.trim().length !== 4) return;
+          onJoinLobby({
+            code: joinCode.trim().toUpperCase(),
+            name: name.trim(),
+            color: selectedColor
+          });
+        };
+
+        const handleCreateSubmit = (e) => {
+          e.preventDefault();
+          if (!name.trim()) return;
+          onCreateLobby({
+            name: name.trim(),
+            color: selectedColor,
+            boardSize,
+            wordsList: wordInputs.join('\n')
+          });
+        };
+
+        const filledCount = wordInputs.filter(w => w.trim().length > 0).length;
+        const totalCount = boardSize * boardSize;
+
+        return (
+          <div className="card">
+            <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
+              <h1 style={{ 
+                fontSize: '2.25rem', 
+                fontWeight: 800, 
+                letterSpacing: '-0.03em', 
+                display: 'flex', 
+                alignItems: 'center', 
+                justifyContent: 'center',
+                gap: '0.5rem',
+                color: 'var(--text-primary)'
+              }}>
+                Bingo<span style={{ color: 'var(--p1-color)' }}>!</span>
+              </h1>
+              <p className="text-subtitle" style={{ fontSize: '0.9rem' }}>
+                Minimalist P2P real-time square-collecting race.
+              </p>
+            </div>
+
+            <div style={{
+              display: 'flex',
+              background: 'var(--bg-subtle)',
+              padding: '0.25rem',
+              borderRadius: 'var(--radius-md)',
+              marginBottom: '2rem',
+              border: '1px solid var(--border-color)'
+            }}>
+              <button 
+                onClick={() => setActiveTab('join')}
+                className="btn" 
+                style={{
+                  flex: 1,
+                  background: activeTab === 'join' ? 'var(--bg-card)' : 'transparent',
+                  color: activeTab === 'join' ? 'var(--text-primary)' : 'var(--text-secondary)',
+                  boxShadow: activeTab === 'join' ? '0 2px 8px rgba(0, 0, 0, 0.03)' : 'none',
+                  border: 'none',
+                  borderRadius: 'calc(var(--radius-md) - 2px)',
+                  padding: '0.5rem 1rem',
+                  fontSize: '0.9rem',
+                  fontWeight: 600
+                }}
+              >
+                Join Lobby
+              </button>
+              <button 
+                onClick={() => setActiveTab('create')}
+                className="btn" 
+                style={{
+                  flex: 1,
+                  background: activeTab === 'create' ? 'var(--bg-card)' : 'transparent',
+                  color: activeTab === 'create' ? 'var(--text-primary)' : 'var(--text-secondary)',
+                  boxShadow: activeTab === 'create' ? '0 2px 8px rgba(0, 0, 0, 0.03)' : 'none',
+                  border: 'none',
+                  borderRadius: 'calc(var(--radius-md) - 2px)',
+                  padding: '0.5rem 1rem',
+                  fontSize: '0.9rem',
+                  fontWeight: 600
+                }}
+              >
+                Create Lobby
+              </button>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Display Name</label>
+              <input 
+                type="text" 
+                placeholder="e.g. Oskar" 
+                className="text-input"
+                value={name}
+                onChange={(e) => setName(e.target.value.slice(0, 15))}
+                required
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label" style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span>Square Color</span>
+                <span style={{ fontSize: '0.75rem', fontWeight: 500, color: 'var(--text-muted)' }}>
+                  {COLORS.find(c => c.value === selectedColor)?.name}
+                </span>
+              </label>
+              <div className="color-picker">
+                {COLORS.map((col) => (
+                  <button
+                    key={col.value}
+                    type="button"
+                    className={`color-option ${selectedColor === col.value ? 'active' : ''}`}
+                    style={{ backgroundColor: col.value }}
+                    onClick={() => setSelectedColor(col.value)}
+                    title={col.name}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <hr style={{ border: '0', borderTop: '1px solid var(--border-color)', margin: '2rem 0' }} />
+
+            {activeTab === 'join' ? (
+              <form onSubmit={handleJoinSubmit}>
+                <div className="form-group">
+                  <label className="form-label">Lobby Code</label>
+                  <input 
+                    type="text" 
+                    placeholder="4-LETTER CODE" 
+                    className="text-input"
+                    style={{ textTransform: 'uppercase', letterSpacing: '0.15em', fontWeight: 700, textAlign: 'center', fontSize: '1.1rem' }}
+                    maxLength={4}
+                    value={joinCode}
+                    onChange={(e) => setJoinCode(e.target.value.replace(/[^a-zA-Z]/g, '').toUpperCase())}
+                    required
+                  />
+                </div>
+                <button 
+                  type="submit" 
+                  className="btn btn-primary" 
+                  style={{ width: '100%', padding: '1rem', marginTop: '0.5rem' }}
+                  disabled={!name.trim() || joinCode.trim().length !== 4}
+                >
+                  <Icons.Users />
+                  Join Room
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleCreateSubmit}>
+                <div className="form-group">
+                  <label className="form-label">Board Grid Size</label>
+                  <div className="size-selector">
+                    {[2, 3, 4, 5].map((size) => (
+                      <button
+                        key={size}
+                        type="button"
+                        className={`size-option ${boardSize === size ? 'active' : ''}`}
+                        onClick={() => setBoardSize(size)}
+                      >
+                        {size} × {size}
+                      </button>
+                    ))}
+                  </div>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
+                    Requires at least {boardSize * boardSize} words.
+                  </span>
+                </div>
+
+                <div className="form-group">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <label className="form-label">Custom Grid Words</label>
+                    <button 
+                      type="button" 
+                      onClick={handleAutoFill}
+                      className="btn"
+                      style={{
+                        padding: '0.2rem 0.6rem',
+                        fontSize: '0.75rem',
+                        border: '1px solid var(--border-color)',
+                        background: 'var(--bg-card)',
+                        borderRadius: 'var(--radius-sm)',
+                        color: 'var(--text-secondary)'
+                      }}
+                    >
+                      Auto-fill presets
+                    </button>
+                  </div>
+                  
+                  <div style={{
+                    display: 'grid',
+                    gridTemplateColumns: `repeat(${boardSize}, 1fr)`,
+                    gap: '0.4rem',
+                    marginTop: '0.5rem',
+                    background: 'var(--bg-subtle)',
+                    padding: '0.6rem',
+                    borderRadius: 'var(--radius-md)',
+                    border: '1px solid var(--border-color)',
+                    width: '100%',
+                    maxWidth: '100%'
+                  }}>
+                    {wordInputs.map((word, idx) => (
+                      <input
+                        key={idx}
+                        type="text"
+                        className="custom-word-input"
+                        placeholder=""
+                        style={{
+                          width: '100%',
+                          aspectRatio: '1 / 1',
+                          padding: '0.35rem',
+                          fontSize: boardSize > 4 ? '0.82rem' : boardSize > 3 ? '0.92rem' : '1rem',
+                          textAlign: 'center',
+                          borderRadius: '6px',
+                          border: '1px solid rgba(32, 35, 44, 0.1)',
+                          background: 'linear-gradient(180deg, #ffffff, #f7f9f7)',
+                          color: 'var(--text-primary)',
+                          outline: 'none',
+                          fontFamily: 'inherit',
+                          fontWeight: 700,
+                          lineHeight: 1.15,
+                          boxShadow: '0 8px 16px rgba(32, 35, 44, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.95)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          boxSizing: 'border-box'
+                        }}
+                        value={word}
+                        onChange={(e) => handleWordChange(idx, e.target.value.slice(0, 30))}
+                        required
+                      />
+                    ))}
+                  </div>
+                  
+                  <span style={{ 
+                    fontSize: '0.75rem', 
+                    color: filledCount === totalCount ? 'var(--p2-color)' : 'var(--text-secondary)',
+                    fontWeight: 500,
+                    alignSelf: 'flex-end',
+                    marginTop: '0.25rem'
+                  }}>
+                    {filledCount === totalCount ? 'All cells filled' : `${filledCount}/${totalCount} cells filled`}
+                  </span>
+                </div>
+
+                <button 
+                  type="submit" 
+                  className="btn btn-primary" 
+                  style={{ width: '100%', padding: '1rem', marginTop: '0.5rem' }}
+                  disabled={!name.trim() || filledCount < totalCount}
+                >
+                  <Icons.Plus />
+                  Create Room
+                </button>
+              </form>
+            )}
+          </div>
+        );
+      }
+
+      /* ==========================================================================
+         Component 2: Lobby (Waiting Room)
+         ========================================================================== */
+      function Lobby({ code, players, playerInfo, boardSize, onStart, onLeave }) {
+        const [copied, setCopied] = useState(false);
+        const isHost = playerInfo?.isHost;
+
+        const copyToClipboard = () => {
+          navigator.clipboard.writeText(code);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        };
+
+        return (
+          <div className="card" style={{ maxWidth: '460px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '2rem' }}>
+              <button onClick={onLeave} className="btn btn-icon">
+                <Icons.ArrowLeft />
+              </button>
+              <div>
+                <h2 style={{ fontSize: '1.25rem', fontWeight: 700 }}>Waiting Lobby</h2>
+                <p className="text-subtitle" style={{ fontSize: '0.85rem' }}>Invite players to join</p>
+              </div>
+            </div>
+
+            <div className="form-group" style={{ marginBottom: '2rem' }}>
+              <label className="form-label" style={{ textAlign: 'center', display: 'block' }}>Lobby Access Code</label>
+              <div className="game-code-box">
+                <span>{code}</span>
+                <button 
+                  type="button" 
+                  onClick={copyToClipboard}
+                  className="btn"
+                  style={{
+                    padding: '0.4rem',
+                    borderRadius: '6px',
+                    border: '1px solid var(--border-color)',
+                    background: 'var(--bg-card)',
+                    color: 'var(--text-secondary)',
+                    minWidth: '32px',
+                    height: '32px'
+                  }}
+                >
+                  {copied ? <Icons.Check /> : <Icons.Copy />}
+                </button>
+              </div>
+            </div>
+
+            <div style={{
+              background: 'var(--bg-subtle)',
+              borderRadius: 'var(--radius-md)',
+              padding: '0.85rem 1.25rem',
+              border: '1px solid var(--border-color)',
+              marginBottom: '2rem',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.75rem',
+              fontSize: '0.85rem',
+              color: 'var(--text-secondary)'
+            }}>
+              <Icons.Info />
+              <div>
+                <span>Size: <strong>{boardSize} × {boardSize}</strong></span>
+                <span style={{ margin: '0 0.5rem' }}>•</span>
+                <span>Mode: <strong>Square Race</strong></span>
+              </div>
+            </div>
+
+            <div style={{ marginBottom: '2.5rem' }}>
+              <h3 className="section-title" style={{ fontSize: '0.95rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span>Connected Players</span>
+                <span style={{ fontSize: '0.8rem', fontWeight: 500, color: 'var(--text-muted)' }}>{players.length}/4</span>
+              </h3>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                {players.map((p) => {
+                  const isMe = p.id === playerInfo?.id;
+                  return (
+                    <div 
+                      key={p.id} 
+                      className="player-badge" 
+                      style={{ 
+                        borderColor: isMe ? 'var(--text-primary)' : 'var(--border-color)'
+                      }}
+                    >
+                      <span className="player-avatar" style={{ backgroundColor: p.color }} />
+                      <span className="player-name" style={{ fontWeight: isMe ? 600 : 400 }}>
+                        {p.name} {isMe ? '(You)' : ''}
+                      </span>
+                      {p.isHost && <span className="host-tag">Host</span>}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              {isHost ? (
+                <button 
+                  onClick={onStart}
+                  className="btn btn-primary"
+                  style={{ width: '100%', padding: '1rem' }}
+                >
+                  <Icons.Play size={18} />
+                  Start Game
+                </button>
+              ) : (
+                <div 
+                  className="btn" 
+                  style={{ 
+                    width: '100%', 
+                    background: 'var(--bg-subtle)', 
+                    color: 'var(--text-secondary)',
+                    border: '1px dashed var(--border-color)',
+                    cursor: 'not-allowed',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '0.75rem'
+                  }}
+                >
+                  <div className="spinner" />
+                  <span>Waiting for Host to start...</span>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      }
+
+      /* ==========================================================================
+         Component 3: GameBoard (Competitive Grid & Scores)
+         ========================================================================== */
+      function GameBoard({ code, players, playerInfo, gridState, boardSize, onClaim, onEnd, onLeave }) {
+        const isHost = playerInfo?.isHost;
+        const sortedPlayers = [...players].sort((a, b) => b.claimsCount - a.claimsCount);
+
+        const getInitials = (name) => {
+          if (!name) return '??';
+          const parts = name.trim().split(' ');
+          if (parts.length > 1) {
+            return (parts[0][0] + parts[1][0]).toUpperCase();
+          }
+          return name.slice(0, 2).toUpperCase();
+        };
+
+        return (
+          <div className="game-layout">
+            <div className="game-main-panel">
+              <div style={{
+                width: '100%',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                background: 'var(--bg-card)',
+                border: '1px solid var(--border-color)',
+                borderRadius: 'var(--radius-md)',
+                padding: '0.85rem 1.5rem'
+              }}>
+                <h2 style={{ fontSize: '1rem', fontWeight: 700 }}>Lobby {code}</h2>
+                <div style={{
+                  fontSize: '0.8rem',
+                  fontWeight: 600,
+                  textTransform: 'uppercase',
+                  color: 'var(--text-secondary)'
+                }}>
+                  <Icons.Play size={12} color="var(--p2-color)" />
+                  <span>Match In Progress</span>
+                </div>
+              </div>
+
+              <div 
+                className="bingo-grid"
+                style={{
+                  gridTemplateColumns: `repeat(${boardSize}, 1fr)`,
+                  gridTemplateRows: `repeat(${boardSize}, 1fr)`
+                }}
+              >
+                {gridState.map((cell, idx) => {
+                  const isClaimed = cell.claimedBy !== null;
+                  const claimingPlayer = isClaimed ? players.find(p => p.id === cell.claimedBy) : null;
+                  
+                  const cellStyle = claimingPlayer ? {
+                    backgroundColor: claimingPlayer.color + '12',
+                    color: 'var(--text-primary)',
+                    boxShadow: `inset 0 0 0 1px ${claimingPlayer.color}`
+                  } : {};
+
+                  return (
+                    <div
+                      key={cell.id}
+                      className={`bingo-cell ${isClaimed ? 'claimed' : ''}`}
+                      style={cellStyle}
+                      onClick={() => !isClaimed && onClaim(idx)}
+                    >
+                      <span style={{ 
+                        fontWeight: isClaimed ? 600 : 500,
+                        fontSize: boardSize > 3 ? '0.85rem' : '0.95rem'
+                      }}>
+                        {cell.word}
+                      </span>
+                      {isClaimed && claimingPlayer && (
+                        <span 
+                          className="cell-badge"
+                          style={{
+                            border: `1px solid ${claimingPlayer.color}`,
+                            color: claimingPlayer.color,
+                            fontSize: '0.6rem'
+                          }}
+                        >
+                          {getInitials(claimingPlayer.name)}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textAlign: 'center', maxWidth: '400px' }}>
+                <strong>Claim Race:</strong> Spot an event in real-life, click the square immediately to collect it. Collect a strict majority of the grid size (e.g. 5 squares in a 3x3) to win immediately!
+              </p>
+            </div>
+
+            <div className="sidebar-panel">
+              <div className="sidebar-header">
+                <h3 className="section-title" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <Icons.Trophy />
+                  <span>Leaderboard</span>
+                </h3>
+              </div>
+
+              <div className="leaderboard-list">
+                {sortedPlayers.map((p, index) => {
+                  const isMe = p.id === playerInfo?.id;
+                  const isWinner = index === 0 && p.claimsCount > 0;
+                  return (
+                    <div 
+                      key={p.id}
+                      className={`leaderboard-row ${isMe ? 'is-me' : ''}`}
+                      style={{
+                        borderColor: isMe ? 'var(--text-primary)' : 'var(--border-color)',
+                        background: isMe ? '#ffffff' : 'var(--bg-main)'
+                      }}
+                    >
+                      <div className="leaderboard-rank">
+                        {isWinner ? <Icons.Crown /> : index + 1}
+                      </div>
+                      <span className="player-avatar" style={{ backgroundColor: p.color, width: '10px', height: '10px' }} />
+                      <span className="player-name">{p.name}</span>
+                      <span className="leaderboard-score">{p.claimsCount}</span>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <hr style={{ border: '0', borderTop: '1px solid var(--border-color)', margin: '0.5rem 0' }} />
+              
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                {isHost && (
+                  <button onClick={onEnd} className="btn btn-danger" style={{ width: '100%' }}>
+                    <Icons.Award />
+                    End Match Early
+                  </button>
+                )}
+                <button onClick={onLeave} className="btn btn-secondary" style={{ width: '100%' }}>
+                  <Icons.LogOut />
+                  Leave Match
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      /* ==========================================================================
+         Component 4: Results (Podium & Restart Control)
+         ========================================================================== */
+      function Results({ code, players, playerInfo, gridState, onRestart, onLeave }) {
+        const isHost = playerInfo?.isHost;
+        const sorted = [...players].sort((a, b) => b.claimsCount - a.claimsCount);
+        const maxScore = sorted[0]?.claimsCount || 0;
+        const winners = sorted.filter(p => p.claimsCount === maxScore && maxScore > 0);
+
+        useEffect(() => {
+          if (maxScore === 0) return;
+          const duration = 2.5 * 1000;
+          const end = Date.now() + duration;
+
+          (function frame() {
+            confetti({
+              particleCount: 2,
+              angle: 60,
+              spread: 55,
+              origin: { x: 0 },
+              colors: ['#7ca2b8', '#94a684', '#d68a78', '#ebd28d']
+            });
+            confetti({
+              particleCount: 2,
+              angle: 120,
+              spread: 55,
+              origin: { x: 1 },
+              colors: ['#7ca2b8', '#94a684', '#d68a78', '#ebd28d']
+            });
+
+            if (Date.now() < end) {
+              requestAnimationFrame(frame);
+            }
+          }());
+        }, [maxScore]);
+
+        const getInitials = (name) => {
+          if (!name) return '??';
+          return name.slice(0, 2).toUpperCase();
+        };
+
+        return (
+          <div className="card" style={{ maxWidth: '500px', textAlign: 'center' }}>
+            <div style={{ marginBottom: '1.5rem' }}>
+              <Icons.Trophy size={42} />
+              <h2 style={{ fontSize: '1.75rem', fontWeight: 800, marginTop: '1rem' }}>
+                {winners.length > 1 ? "It's a Tie!" : "Match Completed!"}
+              </h2>
+              <p className="text-subtitle" style={{ fontSize: '0.9rem' }}>
+                {winners.length > 0 ? (
+                  <span>Winner: <strong>{winners.map(w => w.name).join(', ')}</strong></span>
+                ) : (
+                  'No claims this round.'
+                )}
+              </p>
+            </div>
+
+            {players.length > 0 && maxScore > 0 && (
+              <div className="podium-container">
+                {sorted[1] && (
+                  <div className="podium-column second">
+                    <div className="podium-avatar" style={{ backgroundColor: sorted[1].color }}>
+                      {getInitials(sorted[1].name)}
+                    </div>
+                    <span className="podium-name">{sorted[1].name}</span>
+                    <div className="podium-pedestal">2</div>
+                  </div>
+                )}
+                {sorted[0] && (
+                  <div className="podium-column first">
+                    <div className="podium-avatar" style={{ backgroundColor: sorted[0].color, boxShadow: `0 0 0 4px ${sorted[0].color}30` }}>
+                      {getInitials(sorted[0].name)}
+                    </div>
+                    <span className="podium-name" style={{ fontWeight: 700 }}>{sorted[0].name}</span>
+                    <div className="podium-pedestal">1</div>
+                  </div>
+                )}
+                {sorted[2] && (
+                  <div className="podium-column third">
+                    <div className="podium-avatar" style={{ backgroundColor: sorted[2].color }}>
+                      {getInitials(sorted[2].name)}
+                    </div>
+                    <span className="podium-name">{sorted[2].name}</span>
+                    <div className="podium-pedestal">3</div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div style={{ marginBottom: '2.5rem', textAlign: 'left' }}>
+              <h3 className="section-title" style={{ fontSize: '0.9rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.5rem' }}>
+                Final scoreboard
+              </h3>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginTop: '0.75rem' }}>
+                {sorted.map((p) => {
+                  const isWinnerItem = winners.some(w => w.id === p.id);
+                  return (
+                    <div 
+                      key={p.id}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.75rem',
+                        padding: '0.75rem 1rem',
+                        background: 'var(--bg-subtle)',
+                        borderRadius: 'var(--radius-md)',
+                        border: isWinnerItem ? '1px solid var(--border-hover)' : '1px solid var(--border-color)'
+                      }}
+                    >
+                      <span className="player-avatar" style={{ backgroundColor: p.color, width: '10px', height: '10px' }} />
+                      <span style={{ fontWeight: p.id === playerInfo?.id ? 600 : 400, flex: 1, fontSize: '0.9rem' }}>
+                        {p.name} {p.id === playerInfo?.id ? '(You)' : ''}
+                      </span>
+                      <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                        {isWinnerItem && <Icons.Star />}
+                        <strong>{p.claimsCount}</strong> squares
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+              {isHost ? (
+                <button onClick={onRestart} className="btn btn-primary" style={{ width: '100%', padding: '1rem' }}>
+                  <Icons.RefreshCw />
+                  Play Again
+                </button>
+              ) : (
+                <div 
+                  className="btn" 
+                  style={{ 
+                    width: '100%', 
+                    background: 'var(--bg-subtle)', 
+                    color: 'var(--text-secondary)',
+                    border: '1px dashed var(--border-color)',
+                    cursor: 'not-allowed',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '0.75rem'
+                  }}
+                >
+                  <div className="spinner" />
+                  <span>Waiting for Host to reset...</span>
+                </div>
+              )}
+              <button onClick={onLeave} className="btn btn-secondary" style={{ width: '100%' }}>
+                <Icons.LogOut />
+                Back to Home
+              </button>
+            </div>
+          </div>
+        );
+      }
+
+      /* ==========================================================================
+         Main Controller Application (Core PeerJS Synchronizer)
+         ========================================================================== */
+      function App() {
+        const [screen, setScreen] = useState('home');
+        const [lobbyCode, setLobbyCode] = useState('');
+        const [playerInfo, setPlayerInfo] = useState(null);
+        const [lobbyPlayers, setLobbyPlayers] = useState([]);
+        const [boardSize, setBoardSize] = useState(3);
+        const [gridState, setGridState] = useState([]);
+        const [error, setError] = useState('');
+        const [infoMsg, setInfoMsg] = useState('');
+        const [settingsOpen, setSettingsOpen] = useState(false);
+        const [darkMode, setDarkMode] = useState(() => localStorage.getItem('bingo-dark-mode') === 'true');
+        const [musicVolume, setMusicVolume] = useState(() => Number(localStorage.getItem('bingo-music-volume') ?? 0));
+
+        const peerRef = useRef(null);
+        const connectionsRef = useRef([]); // Host only: holds active data connections to joined players
+        const hostConnectionRef = useRef(null); // Client only: holds connection back to host
+        const musicRef = useRef(null);
+
+        // Synchronous Refs to prevent stale closures and React setState race conditions in real-time callbacks
+        const playersRef = useRef([]);
+        const gridRef = useRef([]);
+        const boardSizeRef = useRef(3);
+        const wordsListRef = useRef(DEFAULT_WORDS);
+        const lobbyCodeRef = useRef('');
+        const playerInfoRef = useRef(null);
+
+        // Keep Refs perfectly in sync with React state updates
+        useEffect(() => {
+          playersRef.current = lobbyPlayers;
+        }, [lobbyPlayers]);
+
+        useEffect(() => {
+          gridRef.current = gridState;
+        }, [gridState]);
+
+        useEffect(() => {
+          boardSizeRef.current = boardSize;
+        }, [boardSize]);
+
+        useEffect(() => {
+          lobbyCodeRef.current = lobbyCode;
+        }, [lobbyCode]);
+
+        useEffect(() => {
+          playerInfoRef.current = playerInfo;
+        }, [playerInfo]);
+
+        useEffect(() => {
+          document.body.classList.toggle('dark-mode', darkMode);
+          localStorage.setItem('bingo-dark-mode', String(darkMode));
+        }, [darkMode]);
+
+        useEffect(() => {
+          localStorage.setItem('bingo-music-volume', String(musicVolume));
+          if (musicRef.current?.gain) {
+            musicRef.current.gain.gain.setTargetAtTime(musicVolume / 100, musicRef.current.context.currentTime, 0.04);
+          }
+        }, [musicVolume]);
+
+        const startMusic = async (initialVolume = musicVolume) => {
+          if (musicRef.current) {
+            await musicRef.current.context.resume();
+            return;
+          }
+
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContext) return;
+
+          const context = new AudioContext();
+          const masterGain = context.createGain();
+          masterGain.gain.value = initialVolume / 100;
+          masterGain.connect(context.destination);
+
+          const filter = context.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.value = 980;
+          filter.Q.value = 0.8;
+          filter.connect(masterGain);
+
+          const notes = [261.63, 329.63, 392.0, 493.88, 440.0, 392.0, 329.63, 293.66];
+          let step = 0;
+
+          const playNote = () => {
+            const now = context.currentTime;
+            const osc = context.createOscillator();
+            const noteGain = context.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(notes[step % notes.length], now);
+            noteGain.gain.setValueAtTime(0.0001, now);
+            noteGain.gain.exponentialRampToValueAtTime(0.12, now + 0.04);
+            noteGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.52);
+            osc.connect(noteGain);
+            noteGain.connect(filter);
+            osc.start(now);
+            osc.stop(now + 0.56);
+            step += 1;
+          };
+
+          playNote();
+          const interval = window.setInterval(playNote, 580);
+          musicRef.current = { context, gain: masterGain, interval };
+          await context.resume();
+        };
+
+        const handleVolumeChange = async (value) => {
+          const nextVolume = Number(value);
+          setMusicVolume(nextVolume);
+          if (nextVolume > 0) {
+            await startMusic(nextVolume);
+          }
+        };
+
+        // Clean up connections on unmount
+        useEffect(() => {
+          return () => {
+            if (peerRef.current) peerRef.current.destroy();
+            if (musicRef.current) {
+              window.clearInterval(musicRef.current.interval);
+              musicRef.current.context.close();
+            }
+          };
+        }, []);
+
+        // 1. Action: Create a lobby
+        const handleCreateLobby = ({ name, color, boardSize: size, wordsList }) => {
+          setError('');
+          setInfoMsg('Creating room...');
+          
+          // Generate 4-letter alphabetical lobby code
+          const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+          let code = '';
+          for (let i = 0; i < 4; i++) {
+            code += chars.charAt(Math.floor(Math.random() * chars.length));
+          }
+
+          // Format internal PeerJS room ID to avoid collisions
+          const peerID = `bingo-collector-${code}`;
+          
+          // Initialize Host Peer
+          const peer = new Peer(peerID);
+          peerRef.current = peer;
+          connectionsRef.current = [];
+
+          peer.on('open', (id) => {
+            setLobbyCode(code);
+            lobbyCodeRef.current = code;
+            
+            const hostPlayer = {
+              id: id,
+              name: name.slice(0, 15) || 'Host',
+              color,
+              isHost: true,
+              claimsCount: 0
+            };
+
+            setPlayerInfo(hostPlayer);
+            playerInfoRef.current = hostPlayer;
+            
+            setLobbyPlayers([hostPlayer]);
+            playersRef.current = [hostPlayer];
+            
+            setBoardSize(size);
+            boardSizeRef.current = size;
+            wordsListRef.current = wordsList || DEFAULT_WORDS;
+            
+            setScreen('lobby');
+            setInfoMsg('');
+          });
+
+          // Host connection listener
+          peer.on('connection', (conn) => {
+            conn.on('open', () => {
+              // Listen to messages from clients
+              conn.on('data', (data) => {
+                handleHostIncomingData(conn, data);
+              });
+            });
+
+            conn.on('close', () => {
+              handleHostPeerDisconnect(conn.peer);
+            });
+
+            conn.on('error', () => {
+              handleHostPeerDisconnect(conn.peer);
+            });
+          });
+
+          peer.on('error', (err) => {
+            console.error('Peer error:', err);
+            setInfoMsg('');
+            if (err.type === 'unavailable-id') {
+              // Collision, retry once automatically
+              handleCreateLobby({ name, color, boardSize: size, wordsList });
+            } else {
+              setError('Could not connect to P2P network. Please check your internet.');
+            }
+          });
+        };
+
+        // 2. Host Logic: Handle data messages arriving from clients (FLAT - USING SYNCHRONOUS REFS)
+        const handleHostIncomingData = (conn, message) => {
+          const currentPlayers = playersRef.current;
+          const currentGrid = gridRef.current;
+          const currentSize = boardSizeRef.current;
+          const currentCode = lobbyCodeRef.current;
+
+          if (message.type === 'JOIN') {
+            if (currentPlayers.length >= 4) {
+              conn.send({ type: 'REJECT', reason: 'Lobby is full. Max 4 players.' });
+              conn.close();
+              return;
+            }
+
+            const nameTaken = currentPlayers.some(p => p.name.toLowerCase() === message.name.toLowerCase());
+            const cleanName = nameTaken ? `${message.name} (${currentPlayers.length + 1})` : message.name;
+
+            const colorTaken = currentPlayers.some(p => p.color === message.color);
+            if (colorTaken) {
+              conn.send({ type: 'REJECT', reason: 'That color is already taken.' });
+              conn.close();
+              return;
+            }
+
+            const newPlayer = {
+              id: conn.peer,
+              name: cleanName,
+              color: message.color,
+              isHost: false,
+              claimsCount: 0
+            };
+
+            const updatedPlayers = [...currentPlayers, newPlayer];
+            connectionsRef.current.push(conn);
+
+            setLobbyPlayers(updatedPlayers);
+            playersRef.current = updatedPlayers;
+
+            // Send welcome payload with room details to this joining client
+            conn.send({
+              type: 'WELCOME',
+              lobbyState: {
+                code: currentCode,
+                boardSize: currentSize,
+                players: updatedPlayers.map(p => ({ id: p.id, name: p.name, color: p.color, isHost: p.isHost, claimsCount: p.claimsCount }))
+              }
+            });
+
+            // Broadcast updated player list to other players
+            broadcast({
+              type: 'PLAYERS_UPDATE',
+              players: updatedPlayers.map(p => ({ id: p.id, name: p.name, color: p.color, isHost: p.isHost, claimsCount: p.claimsCount }))
+            });
+            return;
+          }
+
+          if (message.type === 'CLAIM') {
+            const cell = currentGrid[message.index];
+            if (!cell || cell.claimedBy !== null) return;
+
+            // Claim square
+            const updatedGrid = [...currentGrid];
+            updatedGrid[message.index] = { ...cell, claimedBy: conn.peer };
+
+            const updatedPlayers = currentPlayers.map(p => {
+              if (p.id === conn.peer) {
+                return { ...p, claimsCount: p.claimsCount + 1 };
+              }
+              return p;
+            });
+
+            setGridState(updatedGrid);
+            gridRef.current = updatedGrid;
+            setLobbyPlayers(updatedPlayers);
+            playersRef.current = updatedPlayers;
+
+            const gridSize = updatedGrid.length;
+            const majorityThreshold = Math.floor(gridSize / 2) + 1;
+            const hasMajorityWinner = updatedPlayers.some(p => p.claimsCount >= majorityThreshold);
+            const allClaimed = updatedGrid.every(c => c.claimedBy !== null);
+
+            if (hasMajorityWinner || allClaimed) {
+              setScreen('results');
+              broadcast({
+                type: 'GAME_OVER',
+                gridState: updatedGrid,
+                players: updatedPlayers.map(p => ({ id: p.id, name: p.name, color: p.color, isHost: p.isHost, claimsCount: p.claimsCount }))
+              });
+            } else {
+              broadcast({
+                type: 'GRID_UPDATE',
+                gridState: updatedGrid,
+                players: updatedPlayers.map(p => ({ id: p.id, name: p.name, color: p.color, isHost: p.isHost, claimsCount: p.claimsCount }))
+              });
+            }
+            return;
+          }
+        };
+
+        // Host helper to broadcast data to all clients
+        const broadcast = (data) => {
+          connectionsRef.current.forEach((conn) => {
+            if (conn.open) conn.send(data);
+          });
+        };
+
+        // 3. Host Logic: Handle player disconnecting (FLAT)
+        const handleHostPeerDisconnect = (peerID) => {
+          const currentPlayers = playersRef.current;
+          const index = currentPlayers.findIndex(p => p.id === peerID);
+          if (index === -1) return;
+
+          const disconnectedPlayer = currentPlayers[index];
+          const updatedPlayers = currentPlayers.filter(p => p.id !== peerID);
+          
+          // Clean connection reference
+          connectionsRef.current = connectionsRef.current.filter(c => c.peer !== peerID);
+
+          setLobbyPlayers(updatedPlayers);
+          playersRef.current = updatedPlayers;
+
+          // Re-release claims that were held by this disconnected player
+          if (gridRef.current.length > 0) {
+            const updatedGrid = gridRef.current.map(cell => {
+              if (cell.claimedBy === peerID) {
+                return { ...cell, claimedBy: null };
+              }
+              return cell;
+            });
+
+            setGridState(updatedGrid);
+            gridRef.current = updatedGrid;
+
+            broadcast({
+              type: 'GRID_UPDATE',
+              gridState: updatedGrid,
+              players: updatedPlayers.map(p => ({ id: p.id, name: p.name, color: p.color, isHost: p.isHost, claimsCount: p.claimsCount }))
+            });
+          }
+
+          // Notify remaining players
+          broadcast({
+            type: 'PLAYERS_UPDATE',
+            players: updatedPlayers.map(p => ({ id: p.id, name: p.name, color: p.color, isHost: p.isHost, claimsCount: p.claimsCount }))
+          });
+
+          setInfoMsg(`${disconnectedPlayer.name} disconnected.`);
+          setTimeout(() => setInfoMsg(''), 4000);
+        };
+
+        // 4. Action: Join a lobby as Client
+        const handleJoinLobby = ({ code, name, color }) => {
+          setError('');
+          setInfoMsg(`Connecting to room ${code}...`);
+
+          const peer = new Peer();
+          peerRef.current = peer;
+
+          peer.on('open', (myPeerID) => {
+            const hostPeerID = `bingo-collector-${code}`;
+            const conn = peer.connect(hostPeerID);
+            hostConnectionRef.current = conn;
+
+            conn.on('open', () => {
+              // Send credentials to host
+              conn.send({ type: 'JOIN', name, color });
+            });
+
+            conn.on('data', (data) => {
+              handleClientIncomingData(data);
+            });
+
+            conn.on('close', () => {
+              setScreen('home');
+              setError('Connection to host lost or lobby closed.');
+            });
+
+            conn.on('error', (err) => {
+              console.error('Connection error:', err);
+              setScreen('home');
+              setError('Lobby connection error occurred.');
+            });
+          });
+
+          peer.on('error', (err) => {
+            console.error('Peer join error:', err);
+            setInfoMsg('');
+            setError('Lobby not found. Double check the 4-digit code.');
+          });
+        };
+
+        // 5. Client Logic: Handle incoming messages from the Host
+        const handleClientIncomingData = (data) => {
+          if (data.type === 'REJECT') {
+            setError(data.reason);
+            setInfoMsg('');
+            if (peerRef.current) peerRef.current.destroy();
+            setScreen('home');
+            return;
+          }
+
+          if (data.type === 'WELCOME') {
+            setLobbyCode(data.lobbyState.code);
+            setBoardSize(data.lobbyState.boardSize);
+            setLobbyPlayers(data.lobbyState.players);
+            
+            // Resolve local playerInfo using client Peer ID
+            const me = data.lobbyState.players.find(p => p.id === peerRef.current.id);
+            setPlayerInfo(me);
+
+            setScreen('lobby');
+            setInfoMsg('');
+            return;
+          }
+
+          if (data.type === 'PLAYERS_UPDATE') {
+            setLobbyPlayers(data.players);
+            const me = data.players.find(p => p.id === peerRef.current.id);
+            if (me) setPlayerInfo(me);
+            return;
+          }
+
+          if (data.type === 'GAME_START') {
+            setGridState(data.gridState);
+            setLobbyPlayers(data.players);
+            setScreen('game');
+            return;
+          }
+
+          if (data.type === 'GRID_UPDATE') {
+            setGridState(data.gridState);
+            setLobbyPlayers(data.players);
+            return;
+          }
+
+          if (data.type === 'GAME_OVER') {
+            setGridState(data.gridState);
+            setLobbyPlayers(data.players);
+            setScreen('results');
+            return;
+          }
+
+          if (data.type === 'RESET_LOBBY') {
+            setLobbyPlayers(data.players);
+            setGridState([]);
+            setScreen('lobby');
+            setInfoMsg('Lobby reset by host.');
+            setTimeout(() => setInfoMsg(''), 4000);
+            return;
+          }
+        };
+
+        // 6. Action: Host starts game (FLAT)
+        const handleStartGame = () => {
+          if (!playerInfoRef.current?.isHost) return;
+
+          const currentSize = boardSizeRef.current;
+          const wordsList = wordsListRef.current || DEFAULT_WORDS;
+          let words = wordsList
+            .split('\n')
+            .map(w => w.trim())
+            .filter(w => w.length > 0);
+
+          const gridSize = currentSize * currentSize;
+          
+          // Safe fallback
+          if (words.length < gridSize) {
+            const backup = DEFAULT_WORDS.split('\n');
+            words = [...words, ...backup.slice(0, gridSize - words.length)];
+          }
+
+          // Shuffle and slice
+          const shuffled = shuffleArray(words).slice(0, gridSize);
+          const initialGrid = shuffled.map((word, idx) => ({
+            id: idx,
+            word,
+            claimedBy: null
+          }));
+
+          setGridState(initialGrid);
+          gridRef.current = initialGrid;
+
+          const resetPlayers = playersRef.current.map(p => ({ ...p, claimsCount: 0 }));
+          setLobbyPlayers(resetPlayers);
+          playersRef.current = resetPlayers;
+
+          // Broadcast start payload to all clients
+          broadcast({
+            type: 'GAME_START',
+            gridState: initialGrid,
+            players: resetPlayers.map(p => ({ id: p.id, name: p.name, color: p.color, isHost: p.isHost, claimsCount: p.claimsCount }))
+          });
+
+          setScreen('game');
+        };
+
+        // 7. Action: Claim a square (Host or Client)
+        const handleClaimSquare = (index) => {
+          if (screen !== 'game') return;
+
+          const isHost = playerInfoRef.current?.isHost;
+          const myId = playerInfoRef.current?.id;
+
+          if (isHost) {
+            const currentGrid = gridRef.current;
+            const cell = currentGrid[index];
+            if (!cell || cell.claimedBy !== null) return;
+
+            const updatedGrid = [...currentGrid];
+            updatedGrid[index] = { ...cell, claimedBy: myId };
+
+            const updatedPlayers = playersRef.current.map(p => {
+              if (p.id === myId) {
+                return { ...p, claimsCount: p.claimsCount + 1 };
+              }
+              return p;
+            });
+
+            setGridState(updatedGrid);
+            gridRef.current = updatedGrid;
+            setLobbyPlayers(updatedPlayers);
+            playersRef.current = updatedPlayers;
+
+            const gridSize = updatedGrid.length;
+            const majorityThreshold = Math.floor(gridSize / 2) + 1;
+            const hasMajorityWinner = updatedPlayers.some(p => p.claimsCount >= majorityThreshold);
+            const allClaimed = updatedGrid.every(c => c.claimedBy !== null);
+
+            if (hasMajorityWinner || allClaimed) {
+              setScreen('results');
+              broadcast({
+                type: 'GAME_OVER',
+                gridState: updatedGrid,
+                players: updatedPlayers.map(p => ({ id: p.id, name: p.name, color: p.color, isHost: p.isHost, claimsCount: p.claimsCount }))
+              });
+            } else {
+              broadcast({
+                type: 'GRID_UPDATE',
+                gridState: updatedGrid,
+                players: updatedPlayers.map(p => ({ id: p.id, name: p.name, color: p.color, isHost: p.isHost, claimsCount: p.claimsCount }))
+              });
+            }
+          } else {
+            // Client claims square: send request to Host
+            if (hostConnectionRef.current && hostConnectionRef.current.open) {
+              hostConnectionRef.current.send({
+                type: 'CLAIM',
+                index
+              });
+            }
+          }
+        };
+
+        // 8. Action: Host ends match early
+        const handleEndMatch = () => {
+          if (!playerInfoRef.current?.isHost) return;
+
+          setScreen('results');
+          broadcast({
+            type: 'GAME_OVER',
+            gridState: gridRef.current,
+            players: playersRef.current.map(p => ({ id: p.id, name: p.name, color: p.color, isHost: p.isHost, claimsCount: p.claimsCount }))
+          });
+        };
+
+        // 9. Action: Host play again (resets room back to lobby)
+        const handlePlayAgain = () => {
+          if (!playerInfoRef.current?.isHost) return;
+
+          const resetPlayers = playersRef.current.map(p => ({ ...p, claimsCount: 0 }));
+          setLobbyPlayers(resetPlayers);
+          playersRef.current = resetPlayers;
+
+          setGridState([]);
+          gridRef.current = [];
+
+          broadcast({
+            type: 'RESET_LOBBY',
+            players: resetPlayers.map(p => ({ id: p.id, name: p.name, color: p.color, isHost: p.isHost, claimsCount: p.claimsCount }))
+          });
+
+          setScreen('lobby');
+        };
+
+        // 10. Action: Leave room/disconnect
+        const handleLeave = () => {
+          if (peerRef.current) peerRef.current.destroy();
+          window.location.reload();
+        };
+
+        return (
+          <div className="app-container">
+            <div className="settings-widget">
+              <button
+                type="button"
+                className={`settings-trigger ${settingsOpen ? 'active' : ''}`}
+                onClick={() => setSettingsOpen(!settingsOpen)}
+                aria-label="Open settings"
+                title="Settings"
+              >
+                <Icons.Settings />
+              </button>
+
+              {settingsOpen && (
+                <div className="settings-panel">
+                  <div className="settings-panel-header">
+                    <strong>Settings</strong>
+                    <span>Look and sound</span>
+                  </div>
+
+                  <label className="settings-row">
+                    <span className="settings-row-label">
+                      <Icons.Moon />
+                      Black mode
+                    </span>
+                    <input
+                      type="checkbox"
+                      className="switch-input"
+                      checked={darkMode}
+                      onChange={(e) => setDarkMode(e.target.checked)}
+                    />
+                  </label>
+
+                  <label className="settings-volume">
+                    <span className="settings-row-label">
+                      <Icons.Volume />
+                      Music
+                    </span>
+                    <input
+                      type="range"
+                      min="0"
+                      max="100"
+                      value={musicVolume}
+                      onChange={(e) => handleVolumeChange(e.target.value)}
+                    />
+                    <span className="settings-volume-value">{musicVolume}%</span>
+                  </label>
+                </div>
+              )}
+            </div>
+
+            {/* Dynamic Notification Badges */}
+            {error && (
+              <div className="alert-banner" style={{
+                position: 'fixed', top: '1.5rem', left: '50%', transform: 'translateX(-50%)',
+                display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.75rem 1.25rem',
+                background: '#faf2f0', border: '1px solid #f2dad5', color: '#c94b32',
+                borderRadius: '10px', boxShadow: '0 8px 30px rgba(0, 0, 0, 0.05)', zIndex: 9999,
+                fontSize: '0.9rem', fontWeight: 500
+              }}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12" y1="16" y2="16"/></svg>
+                <span>{error}</span>
+              </div>
+            )}
+
+            {infoMsg && (
+              <div className="info-banner" style={{
+                position: 'fixed', top: '1.5rem', left: '50%', transform: 'translateX(-50%)',
+                display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.75rem 1.25rem',
+                background: '#f0f4f7', border: '1px solid #dce5eb', color: '#476f8a',
+                borderRadius: '10px', boxShadow: '0 8px 30px rgba(0, 0, 0, 0.05)', zIndex: 9999,
+                fontSize: '0.9rem', fontWeight: 500
+              }}>
+                <div className="spinner" style={{ width: '14px', height: '14px', border: '2px solid #476f8a', borderTopColor: 'transparent' }} />
+                <span>{infoMsg}</span>
+              </div>
+            )}
+
+            {/* Screen Router */}
+            {screen === 'home' && (
+              <Home onCreateLobby={handleCreateLobby} onJoinLobby={handleJoinLobby} />
+            )}
+
+            {screen === 'lobby' && (
+              <Lobby 
+                code={lobbyCode} 
+                players={lobbyPlayers} 
+                playerInfo={playerInfo}
+                boardSize={boardSize}
+                onStart={handleStartGame}
+                onLeave={handleLeave}
+              />
+            )}
+
+            {screen === 'game' && (
+              <GameBoard
+                code={lobbyCode}
+                players={lobbyPlayers}
+                playerInfo={playerInfo}
+                gridState={gridState}
+                boardSize={boardSize}
+                onClaim={handleClaimSquare}
+                onEnd={handleEndMatch}
+                onLeave={handleLeave}
+              />
+            )}
+
+            {screen === 'results' && (
+              <Results
+                code={lobbyCode}
+                players={lobbyPlayers}
+                playerInfo={playerInfo}
+                gridState={gridState}
+                onRestart={handlePlayAgain}
+                onLeave={handleLeave}
+              />
+            )}
+          </div>
+        );
+      }
+
+      // Mount the React Application
+      const rootElement = document.getElementById('root');
+      const root = ReactDOM.createRoot(rootElement);
+      root.render(<App />);
+    </script>
+  </body>
+</html>
